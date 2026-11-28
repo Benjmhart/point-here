@@ -98,6 +98,20 @@ const held = await js(scale);
 check("reduced motion: no pulse", held === "none", held);
 await cdp("Emulation.setEmulatedMedia", { features: [] }, S);
 
+// the page takes the target away: its mark hides, comes back on a re-render, and all marks go once every target is gone
+await open("fixtures.html");
+await js(probe([{ sel: "#save", label: "a" }, { sel: "#link", label: "b" }]));
+const shown = `[...document.querySelectorAll("#__point_here__ [data-point-here=box]")].map((b) => getComputedStyle(b).display)`;
+const later = (ms, expr) => js(`new Promise((ok) => setTimeout(() => ok(${expr}), ${ms}))`);
+await js(`document.getElementById("save").remove()`);
+let d = await later(200, shown);
+check("target removed: its mark hides, the other stays", d[0] === "none" && d[1] === "block", JSON.stringify(d));
+await js(`(() => { const b = document.createElement("button"); b.id = "save"; b.textContent = "Save changes"; document.querySelector("section").prepend(b); })()`);
+d = await later(800, shown);
+check("re-rendered target: its mark comes back", d[0] === "block", JSON.stringify(d));
+await js(`document.getElementById("save").remove(); document.getElementById("link").remove()`);
+check("every target gone: the marks clear", !(await later(2600, `!!document.getElementById("__point_here__")`)));
+
 await open("csp.html");
 r = await js(probe([{ text: "strict CSP", label: "click here" }]));
 check("strict CSP: drawn, styled", r.drawn === 1 && r.boxes[0].width > 20, JSON.stringify(r));

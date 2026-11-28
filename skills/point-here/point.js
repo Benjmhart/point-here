@@ -99,7 +99,7 @@ window.pointHere = (targets, opts = {}) => {
     const line = make("path", { ...stroke, stroke: c, strokeWidth: "5px" }, true);
     svg.append(under, line);
     root.append(box, lab);
-    found.push({ ...f, box, lab, under, line });
+    found.push({ ...f, t, box, lab, under, line, seen: 0 });
     report.push(`${i + 1}: ${t.sel || t.text || "element"} -> ${f.el.tagName.toLowerCase()}, ${c} (contrast ${p.s.toFixed(1)})`);
   });
   if (opts.say) report.push(`said: ${opts.say}`);
@@ -113,6 +113,14 @@ window.pointHere = (targets, opts = {}) => {
 
   const set = (e, st) => { for (const [k, v] of Object.entries(st)) e.style.setProperty(k, v, "important"); };
   // --- placing: every frame, so the boxes follow scrolling, resizing and layout changes ---
+  // a target the page removed (navigation, re-render, closed dialog): look for it again twice a second, the same
+  // words or selector, since frameworks replace nodes; hidden until found, and all marks go once every target is gone
+  const there = (f, now) => {
+    if (f.el.isConnected) { const r = f.el.getBoundingClientRect(); if (r.width || r.height) return (f.seen = now, true); }
+    if (!f.t.el && now - (f.tried || 0) > 500) { f.tried = now; const g = find(f.t); if (g && g.el.isConnected) Object.assign(f, g); }
+    return false;
+  };
+  const show = (f, on) => { for (const e of [f.box, f.lab, f.under, f.line]) set(e, { display: on ? (e === f.under || e === f.line ? "inline" : "block") : "none" }); };
   const place = (f) => {
     const r = f.el.getBoundingClientRect(), L = r.left + f.off.x - 8, T = r.top + f.off.y - 8, W = r.width + 16, H = r.height + 16;
     set(f.box, { left: L + "px", top: T + "px", width: W + "px", height: H + "px" });
@@ -140,7 +148,12 @@ window.pointHere = (targets, opts = {}) => {
   let raf = 0;
   const tick = (now = t0) => {
     const e = now - t0, k = still || e > 3600 ? 1 : 1 + 0.05 * Math.sin((Math.PI * e) / 1200) ** 2;
-    found.forEach((f) => { place(f); set(f.box, { transform: k === 1 ? "none" : `scale(${k.toFixed(3)})` }); });
+    let any = false;
+    found.forEach((f) => {
+      const on = there(f, now); show(f, on); any = any || on;
+      if (on) { place(f); set(f.box, { transform: k === 1 ? "none" : `scale(${k.toFixed(3)})` }); }
+    });
+    if (found.length && !any && now - Math.max(t0, ...found.map((f) => f.seen)) > 2000) return window.__pointHere.stop();
     raf = requestAnimationFrame(tick);
   };
   const esc = (e) => { if (e.key === "Escape") window.__pointHere.stop(); };

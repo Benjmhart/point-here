@@ -46,4 +46,6 @@ so every rule about what you may not click or type still holds.
 A fixed layer on top: a 5 px box with a black and white edge in whichever loud colour (magenta, yellow, cyan, lime,
 orange, red, blue, violet) contrasts most with what the target sits on; a label and arrow in the same colour. Clicks
 go straight through it. It follows scrolling and resizing, scrolls the first target into view, pulses three times
-(not when the system asks for reduced motion), and is immune to the page's CSS. Nothing is sent anywhere.
+(not when the system asks for reduced motion), and is immune to the page's CSS. When the page removes a target (a
+dialog closes, the app re-renders or moves on), its mark hides until the same text or selector shows again; once
+every target has been gone for 2 s, the marks clear themselves. Nothing is sent anywhere.
