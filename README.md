@@ -7,6 +7,8 @@ that page.
 
 ![point-here on example.com: a yellow numbered box round a paragraph ("1 read this first") and round a link ("2 then click here"), each with an arrow](docs/example.jpg)
 
+20-second demo, on a sign-in and 2FA page: https://youtube.com/shorts/_9-Snujm2a4
+
 - **Readable on any page:** a 5 px box with a black and white edge, in whichever loud colour (magenta, yellow, cyan,
   lime, orange, red, blue, violet) contrasts most with what the target sits on (WCAG contrast ratio).
 - **Never in the way:** clicks go straight through the marks. Esc or the × clears them. They follow scrolling and
