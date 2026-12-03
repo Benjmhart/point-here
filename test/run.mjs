@@ -112,6 +112,31 @@ check("re-rendered target: its mark comes back", d[0] === "block", JSON.stringif
 await js(`document.getElementById("save").remove(); document.getElementById("link").remove()`);
 check("every target gone: the marks clear", !(await later(2600, `!!document.getElementById("__point_here__")`)));
 
+// still in the page but not on screen: hidden by CSS, covered by a dialog, scrolled away
+await open("fixtures.html");
+await js(probe([{ sel: "#save", label: "a" }, { sel: "#link", label: "b" }]));
+await js(`document.getElementById("save").style.visibility = "hidden"`);
+d = await later(200, shown);
+check("hidden by CSS: its mark hides", d[0] === "none" && d[1] === "block", JSON.stringify(d));
+await js(`document.getElementById("save").style.visibility = ""`);
+d = await later(800, shown);
+check("shown again: its mark comes back", d[0] === "block", JSON.stringify(d));
+await js(`(() => { const c = document.createElement("section"); c.id = "cover"; c.style.cssText = "position:fixed;inset:0;background:#fff;z-index:5;padding:0;height:auto";
+  document.body.append(c); })()`);
+d = await later(200, shown);
+check("covered by a dialog: both marks hide", d[0] === "none" && d[1] === "none", JSON.stringify(d));
+check("covered for 2 s: the marks clear", !(await later(2600, `!!document.getElementById("__point_here__")`)));
+await js(`document.getElementById("cover").remove(); scrollTo(0, 0)`);
+await js(probe([{ sel: "#save", label: "a" }]));
+await js(`scrollTo(0, 1500)`);
+d = await later(300, shown);
+check("scrolled away: its mark hides", d[0] === "none", JSON.stringify(d));
+check("scrolled away for 2 s: kept, not cleared", await later(2600, `!!document.getElementById("__point_here__")`));
+await js(`scrollTo(0, 0)`);
+d = await later(300, shown);
+check("scrolled back: its mark comes back", d[0] === "block", JSON.stringify(d));
+await js(`pointHere([])`);
+
 await open("csp.html");
 r = await js(probe([{ text: "strict CSP", label: "click here" }]));
 check("strict CSP: drawn, styled", r.drawn === 1 && r.boxes[0].width > 20, JSON.stringify(r));

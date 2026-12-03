@@ -48,7 +48,8 @@ target, a page whose CSS attacks the overlay, and a strict-CSP page. It checks:
 - clicks pass through;
 - scrolling into view, Esc, replacing and clearing all work;
 - the pulse runs, and stops under reduced motion;
-- a removed target's mark hides and comes back on a re-render, and the marks clear once every target is gone.
+- a mark hides when its target is removed, hidden, covered or scrolled away, comes back with it, and the marks
+  clear once every target is gone (scrolled away doesn't count).
 
 CI runs it on every push.
 

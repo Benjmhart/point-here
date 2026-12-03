@@ -113,10 +113,31 @@ window.pointHere = (targets, opts = {}) => {
 
   const set = (e, st) => { for (const [k, v] of Object.entries(st)) e.style.setProperty(k, v, "important"); };
   // --- placing: every frame, so the boxes follow scrolling, resizing and layout changes ---
-  // a target the page removed (navigation, re-render, closed dialog): look for it again twice a second, the same
-  // words or selector, since frameworks replace nodes; hidden until found, and all marks go once every target is gone
+  // Is the target really on screen? false: gone (removed, zero-sized, hidden by CSS, or covered by something else,
+  // such as a dialog or a new view drawn over it); "away": scrolled out of view, so its mark hides until you scroll
+  // back. A gone target is looked for again twice a second, by the same words or selector, since frameworks replace
+  // nodes; once every target has been gone for 2 s, all marks clear.
+  const state = (f) => {
+    const el = f.el;
+    if (!el.isConnected) return false;
+    const r = el.getBoundingClientRect();
+    if (!(r.width || r.height)) return false;
+    if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+    const win = el.ownerDocument.defaultView, L = r.left + f.off.x, T = r.top + f.off.y;
+    if (r.bottom <= 0 || r.right <= 0 || r.top >= win.innerHeight || r.left >= win.innerWidth ||
+        T + r.height <= 0 || L + r.width <= 0 || T >= innerHeight || L >= innerWidth) return "away";
+    // covered: at five points of its visible part, the page shows something that is neither it, inside it, nor
+    // around it (our own marks take no clicks, so the browser looks through them)
+    const x0 = Math.max(r.left, 0), x1 = Math.min(r.right, win.innerWidth), y0 = Math.max(r.top, 0), y1 = Math.min(r.bottom, win.innerHeight);
+    for (const [fx, fy] of [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+      const hit = el.ownerDocument.elementFromPoint(x0 + (x1 - x0) * fx, y0 + (y1 - y0) * fy);
+      if (hit && (el.contains(hit) || hit.contains(el))) return "on";
+    }
+    return false;
+  };
   const there = (f, now) => {
-    if (f.el.isConnected) { const r = f.el.getBoundingClientRect(); if (r.width || r.height) return (f.seen = now, true); }
+    const st = state(f);
+    if (st) { f.seen = now; return st === "on"; }
     if (!f.t.el && now - (f.tried || 0) > 500) { f.tried = now; const g = find(f.t); if (g && g.el.isConnected) Object.assign(f, g); }
     return false;
   };
