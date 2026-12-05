@@ -18,6 +18,14 @@ that page.
   Content Security Policy, and the page's own CSS can't move or hide it. No pulsing if your system asks for reduced
   motion.
 
+## "An agent is using this tab"
+
+While Claude works in one of your tabs, it marks it busy: a slim yellow banner across the top ("🤖 An agent is using
+this tab: please leave it open", and what it is doing) and 🤖 at the start of the tab's title, so you don't close it
+mid-task. Clicks pass through the banner and the page doesn't move. Claude takes it away when it is done or hands the
+tab to you (`pointHere.busy("...")`, `pointHere.idle()`). There is no "leave page?" dialog: that would block Claude's
+own navigation too.
+
 ## Install
 
 ```
@@ -30,7 +38,7 @@ also just ask: "show me where", "point to it".
 
 ## How it works
 
-`skills/point-here/point.js` is one self-contained script (about 150 lines). Claude runs it on the page with
+`skills/point-here/point.js` is one self-contained script (about 230 lines). Claude runs it on the page with
 `javascript_tool` and calls `pointHere([{ text: "Save changes", label: "click here" }, { sel: "#otp" }])`. Targets are
 found by visible text (also placeholders and aria-labels) or by CSS selector, in same-origin iframes too. It returns
 what it found, so Claude can say when something wasn't there.
@@ -49,7 +57,9 @@ target, a page whose CSS attacks the overlay, and a strict-CSP page. It checks:
 - scrolling into view, Esc, replacing and clearing all work;
 - the pulse runs, and stops under reduced motion;
 - a mark hides when its target is removed, hidden, covered or scrolled away, comes back with it, and the marks
-  clear once every target is gone (scrolled away doesn't count).
+  clear once every target is gone (scrolled away doesn't count);
+- the busy banner shows the reason, lets clicks through, keeps 🤖 on the title (also when the page changes it, and
+  only once), and idle removes both.
 
 CI runs it on every push.
 

@@ -1,6 +1,6 @@
 ---
 name: point-here
-description: Show the person where to look or click on a web page, with a big high-contrast numbered box and an arrow, instead of describing it. Use in a Claude in Chrome session whenever the person has to read or do something on the page themselves - a sign-in, 2FA code, password, payment, a CAPTCHA, a setting only they may change, a field you must not fill, a confirmation only they may click, or text they asked you to find - and whenever you would otherwise write "click the button at the top right". Also when they ask "where is it?", "show me", or "point to it".
+description: Show the person where to look or click on a web page, with a big high-contrast numbered box and an arrow, instead of describing it. Use in a Claude in Chrome session whenever the person has to read or do something on the page themselves - a sign-in, 2FA code, password, payment, a CAPTCHA, a setting only they may change, a field you must not fill, a confirmation only they may click, or text they asked you to find - and whenever you would otherwise write "click the button at the top right". Also when they ask "where is it?", "show me", or "point to it". And whenever you work in a tab of the person's browser for more than a moment: mark it busy ("an agent is using this tab") so they don't close it, and unmark it when done.
 ---
 
 # point-here
@@ -40,6 +40,23 @@ so every rule about what you may not click or type still holds.
 - `label`: your words on the arrow, short and imperative ("click here", "read this", "type the code here").
   Default "look here". Several targets are numbered 1, 2, 3 in the order given: use that for "this, then this".
 - `pointHere([])` clears. A new call replaces the old marks. The person clears them with Esc or the × top right.
+
+## Busy: "an agent is using this tab"
+
+Whenever you work in a tab of the person's browser for more than a moment (reading, filling, waiting for a page or a
+download), mark it busy so they don't close it under you:
+
+```js
+<contents of point.js>
+pointHere.busy("reading your invoices")
+```
+
+A slim yellow banner across the top says "🤖 An agent is using this tab: please leave it open (reading your
+invoices)", and the tab's title starts with 🤖. Clicks go through the banner and the page doesn't move; it coexists
+with the numbered marks. Call `pointHere.busy("...")` again to change the reason. A navigation or reload removes it
+with the page: send the file and `busy` again after each one. When you are done with the tab, or before you hand it to
+the person (a sign-in, a confirmation), call `pointHere.idle()`: never leave it on when you are done. A tab claimed
+with agent-decide's `tabs use` is still worth marking: the person sees the banner, not the claim.
 
 ## What it does on the page
 

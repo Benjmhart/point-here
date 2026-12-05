@@ -1,5 +1,6 @@
 // point-here: boxes, numbers and arrows that show a person where to look or click on a web page.
-// pointHere([{sel|text|el, label}], {say}) draws them; pointHere([]) clears. Self-contained, no dependencies, CSP-safe
+// pointHere([{sel|text|el, label}], {say}) draws them; pointHere([]) clears. pointHere.busy("reason") / pointHere.idle()
+// tell the person an agent is using the tab (see the end of the file). Self-contained, no dependencies, CSP-safe
 // (only element.style and SVG built with the DOM: no inline <style>, no eval). The overlay never takes a click.
 window.pointHere = (targets, opts = {}) => {
   const ID = "__point_here__", Z = "2147483647";
@@ -189,4 +190,41 @@ window.pointHere = (targets, opts = {}) => {
   }
   tick();
   return report.join("\n");
+};
+
+// pointHere.busy("reason"): a slim banner across the top, "An agent is using this tab", and 🤖 before the tab's title,
+// so the person leaves the tab open; again to change the reason. pointHere.idle() takes both away. The banner takes no
+// clicks and moves nothing (fixed, over the page). No beforeunload: that would stop the agent's own navigation too.
+// A navigation ends it with the page. Twice a second it puts the 🤖 back if the page sets its own title, and the
+// banner back if the page removes it.
+pointHere.busy = (reason = "") => {
+  const ID = "__point_here_busy__", BOT = "🤖 ";
+  const b = window.__pointHereBusy || (window.__pointHereBusy = {});
+  b.text = "🤖 An agent is using this tab: please leave it open" + (reason ? ` (${reason})` : "");
+  b.keep = b.keep || (() => {
+    if (!document.title.startsWith(BOT)) document.title = BOT + document.title;
+    let el = document.getElementById(ID);
+    if (!el) {
+      el = document.createElement("div"); el.id = ID;
+      // all: initial and !important, as for the marks: the page's CSS can't move or hide it
+      for (const [k, v] of Object.entries({ all: "initial", display: "block", position: "fixed", top: "0", left: "0", right: "0",
+        zIndex: "2147483647", pointerEvents: "none", background: "#ffff00", color: "#000", borderBottom: "2px solid #000",
+        font: "bold 14px/1.4 system-ui, sans-serif", padding: "3px 12px", textAlign: "center", whiteSpace: "nowrap",
+        overflow: "hidden", textOverflow: "ellipsis", boxSizing: "border-box" }))
+        el.style.setProperty(k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()), v, "important");
+      (document.body || document.documentElement).append(el);
+    }
+    if (el.textContent !== b.text) el.textContent = b.text;
+  });
+  b.keep();
+  b.timer = b.timer || setInterval(b.keep, 500);
+  return "busy: " + b.text;
+};
+pointHere.idle = () => {
+  const b = window.__pointHereBusy;
+  if (b) clearInterval(b.timer);
+  window.__pointHereBusy = null;
+  document.getElementById("__point_here_busy__")?.remove();
+  if (document.title.startsWith("🤖 ")) document.title = document.title.slice(3);
+  return "idle";
 };

@@ -1,6 +1,7 @@
 // node test/run.mjs: point.js against the fixture pages in headless Chromium, over the DevTools protocol (no packages).
 // Each case: the target found, a box drawn round it, colour contrast >= 3 against what is behind it, clicks pass
-// through, the first target scrolled into view, Esc clears, a strict CSP doesn't stop it, reduced motion stops the pulse.
+// through, the first target scrolled into view, Esc clears, a strict CSP doesn't stop it, reduced motion stops the pulse;
+// the busy banner and its 🤖 title.
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { readFileSync, mkdtempSync, existsSync, rmSync } from "node:fs";
@@ -31,6 +32,7 @@ ws.addEventListener("message", (e) => { const m = JSON.parse(e.data); if (m.id &
 const cdp = (method, params = {}, sessionId) => new Promise((ok) => { const id = ++seq; wait.set(id, ok); ws.send(JSON.stringify({ id, method, params, sessionId })); });
 const { result: { targetId } } = await cdp("Target.createTarget", { url: "about:blank" });
 const { result: { sessionId: S } } = await cdp("Target.attachToTarget", { targetId, flatten: true });
+await cdp("Emulation.setFocusEmulationEnabled", { enabled: true }, S);   // frames keep coming in an unfocused headless tab (Chromium 158)
 const js = async (expr) => {
   const r = await cdp("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }, S);
   if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || JSON.stringify(r.result.exceptionDetails));
@@ -135,6 +137,32 @@ check("scrolled away for 2 s: kept, not cleared", await later(2600, `!!document.
 await js(`scrollTo(0, 0)`);
 d = await later(300, shown);
 check("scrolled back: its mark comes back", d[0] === "block", JSON.stringify(d));
+await js(`pointHere([])`);
+
+// busy: a banner with the reason, 🤖 before the title, clicks still reach the page under the banner; idle undoes it
+await open("fixtures.html");
+await js(`(() => { const b = document.createElement("button"); b.id = "top"; b.textContent = "top";
+  b.style.cssText = "position:fixed;top:0;left:0;width:200px;height:30px;z-index:5"; b.onclick = () => { window.clicked = 1 }; document.body.append(b); })()`);
+const title0 = await js(`document.title`);
+const busy = (reason) => js(`${POINT}\npointHere.busy(${JSON.stringify(reason)})`);
+await busy("reading your invoices");
+const ban = `(() => { const e = document.getElementById("__point_here_busy__"); return e && { text: e.textContent, top: e.getBoundingClientRect().top, h: e.getBoundingClientRect().height }; })()`;
+let b = await js(ban);
+check("busy: banner at the top with the reason", b && b.top === 0 && b.h > 10 && /leave it open/.test(b.text) && /reading your invoices/.test(b.text), JSON.stringify(b));
+check("busy: title prefixed", (await js(`document.title`)) === "🤖 " + title0, await js(`document.title`));
+const hit = await js(`(() => { const h = document.elementFromPoint(20, 10); return h && h.id; })()`);
+await cdp("Input.dispatchMouseEvent", { type: "mousePressed", x: 20, y: 10, button: "left", clickCount: 1 }, S);
+await cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: 20, y: 10, button: "left", clickCount: 1 }, S);
+check("busy: the page under the banner still takes the click", hit === "top" && (await js(`window.clicked === 1`)), hit);
+await busy("now the receipts"); await js(probe([{ sel: "#save" }]));
+b = await js(ban);
+check("busy twice (file injected again): one banner, new reason, one 🤖, marks too",
+  (await js(`document.querySelectorAll("#__point_here_busy__").length`)) === 1 && /now the receipts/.test(b.text) &&
+  (await js(`document.title`)) === "🤖 " + title0 && (await js(`!!document.getElementById("__point_here__")`)), JSON.stringify(b));
+await js(`document.title = "New title"`);
+check("busy: the page's new title gets the 🤖 back", (await later(700, `document.title`)) === "🤖 New title");
+check("idle: banner gone, title restored", (await js(`pointHere.idle()`)) === "idle" && !(await js(ban)) && (await js(`document.title`)) === "New title");
+check("idle: stays off", (await later(700, `document.title`)) === "New title" && !(await js(ban)));
 await js(`pointHere([])`);
 
 await open("csp.html");
