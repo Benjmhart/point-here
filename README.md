@@ -75,3 +75,4 @@ MIT
 - [agent-upgrade](https://github.com/Benjmhart/agent-upgrade): restarts your Claude Code agents onto a new version without losing work
 - [agent-refresh](https://github.com/Benjmhart/agent-refresh): an agent low on context saves its handoff, gets a fresh context, and carries on
 - [agent-decide](https://github.com/Benjmhart/agent-decide): every question your agents are waiting on, on every machine, answered from one screen
+- [browser-steering](https://github.com/Benjmhart/browser-steering): your agent drives a browser faster, more accurately and on far fewer tokens
