@@ -165,6 +165,23 @@ check("idle: banner gone, title restored", (await js(`pointHere.idle()`)) === "i
 check("idle: stays off", (await later(700, `document.title`)) === "New title" && !(await js(ban)));
 await js(`pointHere([])`);
 
+// the label covers no other field (Ben 2026-12-10: "the pointers will often cover other form fields"): a tight stack,
+// a row of fields side by side, and two marks at once
+await open("form.html");
+const clear = (marks) => `(() => { const R = document.getElementById("__point_here__"), mine = ${JSON.stringify(marks)};
+  const labs = [...R.children].filter((e) => e.tagName === "DIV" && !e.dataset.pointHere && e.textContent);
+  const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const bad = [];
+  for (const l of labs) for (const f of document.querySelectorAll("input, label"))
+    if (!mine.includes(f.id) && !mine.includes(f.htmlFor) && hit(l.getBoundingClientRect(), f.getBoundingClientRect())) bad.push(l.textContent + " on " + (f.id || f.htmlFor || f.textContent));
+  return bad; })()`;
+for (const marks of [["email"], ["exp"], ["first"], ["phone", "cvc"]]) {
+  await js(probe(marks.map((id) => ({ sel: "#" + id, label: "type it here, in this one" }))));
+  const bad = await js(clear(marks));
+  check(`form: the label over ${marks} covers no other field`, bad.length === 0, bad.join("; "));
+}
+await js(`pointHere([])`);
+
 await open("csp.html");
 r = await js(probe([{ text: "strict CSP", label: "click here" }]));
 check("strict CSP: drawn, styled", r.drawn === 1 && r.boxes[0].width > 20, JSON.stringify(r));

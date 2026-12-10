@@ -61,7 +61,8 @@ with agent-decide's `tabs use` is still worth marking: the person sees the banne
 ## What it does on the page
 
 A fixed layer on top: a 5 px box with a black and white edge in whichever loud colour (magenta, yellow, cyan, lime,
-orange, red, blue, violet) contrasts most with what the target sits on; a label and arrow in the same colour. Clicks
+orange, red, blue, violet) contrasts most with what the target sits on; a label and arrow in the same colour, the label placed where it
+covers the fewest other fields, buttons and links (then text). Clicks
 go straight through it. It follows scrolling and resizing, scrolls the first target into view, pulses three times
 (not when the system asks for reduced motion), and is immune to the page's CSS. When a target leaves the screen
 (removed, hidden, covered by a dialog or a new view, or scrolled away), its mark hides; it comes back if the target

@@ -143,17 +143,46 @@ window.pointHere = (targets, opts = {}) => {
     return false;
   };
   const show = (f, on) => { for (const e of [f.box, f.lab, f.under, f.line]) set(e, { display: on ? (e === f.under || e === f.line ? "inline" : "block") : "none" }); };
+  // the label's spot: of 30 around the box (above or below, centred or flush with either edge; left; right; each at
+  // three distances), the one that covers least of the other fields, buttons and links, then of the text; then the
+  // nearest (Ben 2026-12-10: "the pointers will often cover other form fields"). The other marks count as fields.
+  const FIELDS = CLICKABLE + ", [contenteditable=true], iframe", TEXT = "h1, h2, h3, h4, h5, h6, p, li, img, legend";
+  const spot = (f, L, T, W, H, lw, lh, vw, vh, clampX, clampY) => {
+    const own = (e) => e === f.el || e.contains(f.el) || f.el.contains(e) || root.contains(e);
+    const obst = [];
+    for (const { d, off } of docs(document))
+      for (const [sel, w] of [[FIELDS, 1], [TEXT, 0.2]])
+        for (const e of d.querySelectorAll(sel)) {
+          if (own(e)) continue;
+          const r = e.getBoundingClientRect(), o = { l: r.left + off.x, t: r.top + off.y, r: r.right + off.x, b: r.bottom + off.y, w };
+          if (r.width && r.height && o.r > 0 && o.b > 0 && o.l < vw && o.t < vh) obst.push(o);
+        }
+    for (const g of found) if (g !== f && g.box.style.display !== "none") {
+      for (const e of [g.box, g.lab]) { const r = e.getBoundingClientRect(); obst.push({ l: r.left, t: r.top, r: r.right, b: r.bottom, w: 1 }); }
+    }
+    obst.push({ l: L, t: T, r: L + W, b: T + H, w: 5 });   // its own box: never under its label
+    const over = (x, y) => obst.reduce((s, o) => s + o.w * Math.max(0, Math.min(x + lw, o.r) - Math.max(x, o.l)) * Math.max(0, Math.min(y + lh, o.b) - Math.max(y, o.t)), 0);
+    let best = null;
+    for (const g of [30, 70, 120]) {
+      const c = [["left", L - g - lw, T + H / 2 - lh / 2], ["right", L + W + g, T + H / 2 - lh / 2]];
+      for (const x of [L + W / 2 - lw / 2, L, L + W - lw]) c.push(["above", x, T - g - lh], ["below", x, T + H + g]);
+      for (const [room, x0, y0] of c) {
+        const x = clampX(x0), y = clampY(y0), score = over(x, y) * 100 + g + Math.abs(x - x0) + Math.abs(y - y0);
+        if (!best || score < best.score) best = { score, room, dx: x - L, dy: y - T };
+      }
+    }
+    return best;
+  };
   const place = (f) => {
     const r = f.el.getBoundingClientRect(), L = r.left + f.off.x - 8, T = r.top + f.off.y - 8, W = r.width + 16, H = r.height + 16;
     set(f.box, { left: L + "px", top: T + "px", width: W + "px", height: H + "px" });
-    const lw = f.lab.offsetWidth, lh = f.lab.offsetHeight, vw = innerWidth, vh = innerHeight, gap = 70;
-    // the side with the most room: above, below, left or right of the box
-    const room = [["above", T], ["below", vh - T - H], ["left", L], ["right", vw - L - W]].sort((a, b) => b[1] - a[1])[0][0];
-    let lx = L + W / 2 - lw / 2, ly = T - gap - lh;
-    if (room === "below") ly = T + H + gap;
-    if (room === "left") { lx = L - gap - lw; ly = T + H / 2 - lh / 2; }
-    if (room === "right") { lx = L + W + gap; ly = T + H / 2 - lh / 2; }
-    lx = Math.max(8, Math.min(vw - lw - 8, lx)); ly = Math.max(8, Math.min(vh - lh - 8, ly));
+    const lw = f.lab.offsetWidth, lh = f.lab.offsetHeight, vw = innerWidth, vh = innerHeight;
+    const clampX = (x) => Math.max(8, Math.min(vw - lw - 8, x)), clampY = (y) => Math.max(8, Math.min(vh - lh - 8, y));
+    // where the label goes is chosen again when the box has moved, at most every 150 ms (scrolling); in between it
+    // keeps its place beside the box
+    const now = performance.now(), key = [L, T, W, H, lw, lh, vw, vh].map(Math.round).join();
+    if (!f.spot || (f.key !== key && now - f.at > 150)) { f.key = key; f.at = now; f.spot = spot(f, L, T, W, H, lw, lh, vw, vh, clampX, clampY); }
+    const room = f.spot.room, lx = clampX(L + f.spot.dx), ly = clampY(T + f.spot.dy);
     set(f.lab, { left: lx + "px", top: ly + "px" });
     // arrow: from the label's edge to the box's nearest edge, with a head
     const sx = Math.max(lx, Math.min(lx + lw, L + W / 2)), sy = room === "above" ? ly + lh : room === "below" ? ly : ly + lh / 2;
