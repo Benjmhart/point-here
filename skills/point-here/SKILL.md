@@ -39,7 +39,7 @@ so every rule about what you may not click or type still holds.
 - `{ sel: "..." }`: `document.querySelector`. Same-origin iframes are searched too; cross-origin ones can't be.
 - `label`: your words on the arrow, short and imperative ("click here", "read this", "type the code here").
   Default "look here". Several targets are numbered 1, 2, 3 in the order given: use that for "this, then this".
-- `pointHere([])` clears. A new call replaces the old marks. The person clears them with Esc or the × top right.
+- `pointHere([])` clears. A new call replaces the old marks. The person hides one with the × on its label, or all with Esc.
 
 ## Busy: "an agent is using this tab"
 
@@ -53,7 +53,7 @@ pointHere.busy("reading your invoices")
 
 A slim yellow banner across the top says "🤖 An agent is using this tab: please leave it open (reading your
 invoices)", and the tab's title starts with 🤖. Clicks go through the banner and the page doesn't move; it coexists
-with the numbered marks. Call `pointHere.busy("...")` again to change the reason. A navigation or reload removes it
+with the numbered marks. Call `pointHere.busy("...")` again to change the reason (it stays hidden if they closed it with its ×). A navigation or reload removes it
 with the page: send the file and `busy` again after each one. When you are done with the tab, or before you hand it to
 the person (a sign-in, a confirmation), call `pointHere.idle()`: never leave it on when you are done. A tab claimed
 with agent-decide's `tabs use` is still worth marking: the person sees the banner, not the claim.

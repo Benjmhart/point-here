@@ -11,7 +11,8 @@ that page.
 
 - **Readable on any page:** a 5 px box with a black and white edge, in whichever loud colour (magenta, yellow, cyan,
   lime, orange, red, blue, violet) contrasts most with what the target sits on (WCAG contrast ratio).
-- **Never in the way:** clicks go straight through the marks. Esc or the × clears them. They follow scrolling and
+- **Never in the way:** clicks go straight through the marks. The × on a label hides that mark, the × on the busy
+  banner hides the banner, Esc clears every mark. They follow scrolling and
   resizing, and the first target is scrolled into view.
 - **Several at once:** numbered 1, 2, 3 for "this, then this".
 - **Robust:** no dependencies, nothing installed in the browser, nothing sent anywhere. It works under a strict
@@ -54,12 +55,13 @@ target, a page whose CSS attacks the overlay, and a strict-CSP page. It checks:
 - each target is found and boxed;
 - the contrast is high enough;
 - clicks pass through;
-- scrolling into view, Esc, replacing and clearing all work;
+- scrolling into view, Esc, replacing and clearing all work; a label's × hides its own mark only, and the page never
+  sees that click;
 - the pulse runs, and stops under reduced motion;
 - a mark hides when its target is removed, hidden, covered or scrolled away, comes back with it, and the marks
   clear once every target is gone (scrolled away doesn't count);
 - the busy banner shows the reason, lets clicks through, keeps 🤖 on the title (also when the page changes it, and
-  only once), and idle removes both.
+  only once), its × hides the banner for good (the 🤖 stays), and idle removes both.
 
 CI runs it on every push.
 

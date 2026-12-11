@@ -139,6 +139,25 @@ d = await later(300, shown);
 check("scrolled back: its mark comes back", d[0] === "block", JSON.stringify(d));
 await js(`pointHere([])`);
 
+// the × on a label hides that mark only, and the page never sees the click; the last × clears everything
+await open("fixtures.html");
+await js(`window.pageClicks = 0; document.addEventListener("click", () => window.pageClicks++); document.addEventListener("mousedown", () => window.pageClicks++)`);
+await js(probe([{ sel: "#save", label: "one" }, { text: "privacy settings", label: "two" }]));
+const click = async (sel) => {
+  const c = await js(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x: c[0], y: c[1], button: "left", clickCount: 1 }, S);
+  await new Promise((r) => setTimeout(r, 100));
+};
+const visibleMarks = `[...document.querySelectorAll("#__point_here__ [data-point-here=box]")].filter((b) => getComputedStyle(b).display !== "none").length`;
+check("two marks, two ×", (await js(`document.querySelectorAll("#__point_here__ [data-point-here=close]").length`)) === 2 && (await js(visibleMarks)) === 2);
+await click("#__point_here__ [data-point-here=close]");
+check("× hides its own mark only; the page saw no click", (await js(visibleMarks)) === 1 && (await later(300, visibleMarks)) === 1 && (await js(`window.pageClicks`)) === 0,
+  `${await js(visibleMarks)} visibleMarks, page clicks ${await js(`window.pageClicks`)}`);
+const x2 = `[...document.querySelectorAll("#__point_here__ [data-point-here=close]")].find((x) => getComputedStyle(x).display !== "none")`;
+await js(`${x2}.id = "x2"`);
+await click("#x2");
+check("the last × clears the marks", !(await js(`!!document.getElementById("__point_here__")`)));
+
 // busy: a banner with the reason, 🤖 before the title, clicks still reach the page under the banner; idle undoes it
 await open("fixtures.html");
 await js(`(() => { const b = document.createElement("button"); b.id = "top"; b.textContent = "top";
@@ -161,6 +180,9 @@ check("busy twice (file injected again): one banner, new reason, one 🤖, marks
   (await js(`document.title`)) === "🤖 " + title0 && (await js(`!!document.getElementById("__point_here__")`)), JSON.stringify(b));
 await js(`document.title = "New title"`);
 check("busy: the page's new title gets the 🤖 back", (await later(700, `document.title`)) === "🤖 New title");
+await js(`document.getElementById("__point_here_busy__").querySelector("button").id = "bx"`);
+await click("#bx");
+check("busy ×: the banner hides and stays hidden, the 🤖 stays", !(await later(700, ban)) && (await js(`document.title`)) === "🤖 New title");
 check("idle: banner gone, title restored", (await js(`pointHere.idle()`)) === "idle" && !(await js(ban)) && (await js(`document.title`)) === "New title");
 check("idle: stays off", (await later(700, `document.title`)) === "New title" && !(await js(ban)));
 await js(`pointHere([])`);

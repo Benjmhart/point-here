@@ -1,7 +1,9 @@
 // point-here: boxes, numbers and arrows that show a person where to look or click on a web page.
 // pointHere([{sel|text|el, label}], {say}) draws them; pointHere([]) clears. pointHere.busy("reason") / pointHere.idle()
 // tell the person an agent is using the tab (see the end of the file). Self-contained, no dependencies, CSP-safe
-// (only element.style and SVG built with the DOM: no inline <style>, no eval). The overlay never takes a click.
+// (only element.style and SVG built with the DOM: no inline <style>, no eval). The overlay takes no clicks, but for
+// the small × on each label and on the banner, which takes that one away (Ben 2026-12-11: "a spot where the user can
+// click to remove them if they get in the way").
 window.pointHere = (targets, opts = {}) => {
   const ID = "__point_here__", Z = "2147483647";
   const old = window.__pointHere;
@@ -83,6 +85,16 @@ window.pointHere = (targets, opts = {}) => {
   root.id = ID;
   const svg = make("svg", { position: "absolute", inset: "0", width: "100%", height: "100%", overflow: "visible" }, true);
   root.append(svg);
+  // a round × that takes a click for itself alone: the page's own handlers (a dialog's click-outside) never see it
+  const closer = (size, onclick) => {
+    const x = make("button", { position: "absolute", pointerEvents: "auto", font: `bold ${size - 6}px/1 system-ui, sans-serif`,
+      width: size + "px", height: size + "px", borderRadius: size / 2 + "px", border: "2px solid #fff", background: "#000",
+      color: "#fff", cursor: "pointer", textAlign: "center", padding: "0", boxShadow: "0 0 0 1px #000" });
+    x.textContent = "\u00d7"; x.title = "Hide this (Esc hides all)"; x.setAttribute("aria-label", "Hide this mark");
+    for (const ev of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"])
+      x.addEventListener(ev, (e) => { e.stopPropagation(); e.preventDefault(); if (ev === "click") onclick(); }, true);
+    return x;
+  };
   const found = [], report = [];
   targets.forEach((t, i) => {
     const f = find(t), n = targets.length > 1 ? `${i + 1}  ` : "";
@@ -99,17 +111,14 @@ window.pointHere = (targets, opts = {}) => {
     const under = make("path", { ...stroke, stroke: "#000", strokeWidth: "10px" }, true);
     const line = make("path", { ...stroke, stroke: c, strokeWidth: "5px" }, true);
     svg.append(under, line);
-    root.append(box, lab);
-    found.push({ ...f, t, box, lab, under, line, seen: 0 });
+    const f2 = { ...f, t, box, lab, under, line, seen: 0 };
+    f2.x = closer(24, () => { f2.hidden = true; show(f2, false); if (found.every((g) => g.hidden)) window.__pointHere.stop(); });
+    f2.x.dataset.pointHere = "close";
+    root.append(box, lab, f2.x);
+    found.push(f2);
     report.push(`${i + 1}: ${t.sel || t.text || "element"} -> ${f.el.tagName.toLowerCase()}, ${c} (contrast ${p.s.toFixed(1)})`);
   });
   if (opts.say) report.push(`said: ${opts.say}`);
-  const x = make("button", { position: "absolute", top: "8px", right: "8px", pointerEvents: "auto", font: "bold 20px/1 system-ui",
-    width: "32px", height: "32px", borderRadius: "16px", border: "2px solid #fff", background: "#000", color: "#fff",
-    cursor: "pointer", textAlign: "center", padding: "0" });
-  x.textContent = "×"; x.title = "Clear (Esc)";
-  x.onclick = () => window.__pointHere.stop();
-  root.append(x);
   (document.body || document.documentElement).append(root);
 
   const set = (e, st) => { for (const [k, v] of Object.entries(st)) e.style.setProperty(k, v, "important"); };
@@ -142,7 +151,7 @@ window.pointHere = (targets, opts = {}) => {
     if (!f.t.el && now - (f.tried || 0) > 500) { f.tried = now; const g = find(f.t); if (g && g.el.isConnected) Object.assign(f, g); }
     return false;
   };
-  const show = (f, on) => { for (const e of [f.box, f.lab, f.under, f.line]) set(e, { display: on ? (e === f.under || e === f.line ? "inline" : "block") : "none" }); };
+  const show = (f, on) => { for (const e of [f.box, f.lab, f.x, f.under, f.line]) set(e, { display: on ? (e === f.under || e === f.line ? "inline" : "block") : "none" }); };
   // the label's spot: of 30 around the box (above or below, centred or flush with either edge; left; right; each at
   // three distances), the one that covers least of the other fields, buttons and links, then of the text; then the
   // nearest (Ben 2026-12-10: "the pointers will often cover other form fields"). The other marks count as fields.
@@ -184,6 +193,7 @@ window.pointHere = (targets, opts = {}) => {
     if (!f.spot || (f.key !== key && now - f.at > 150)) { f.key = key; f.at = now; f.spot = spot(f, L, T, W, H, lw, lh, vw, vh, clampX, clampY); }
     const room = f.spot.room, lx = clampX(L + f.spot.dx), ly = clampY(T + f.spot.dy);
     set(f.lab, { left: lx + "px", top: ly + "px" });
+    set(f.x, { left: Math.min(vw - 26, lx + lw - 14) + "px", top: Math.max(2, ly - 12) + "px" });   // on the label's top-right corner
     // arrow: from the label's edge to the box's nearest edge, with a head
     const sx = Math.max(lx, Math.min(lx + lw, L + W / 2)), sy = room === "above" ? ly + lh : room === "below" ? ly : ly + lh / 2;
     const ex = Math.max(L, Math.min(L + W, sx)), ey = room === "above" ? T : room === "below" ? T + H : Math.max(T, Math.min(T + H, sy));
@@ -201,10 +211,10 @@ window.pointHere = (targets, opts = {}) => {
     const e = now - t0, k = still || e > 3600 ? 1 : 1 + 0.05 * Math.sin((Math.PI * e) / 1200) ** 2;
     let any = false;
     found.forEach((f) => {
-      const on = there(f, now); show(f, on); any = any || on;
+      const on = !f.hidden && there(f, now); show(f, on); any = any || on;
       if (on) { place(f); set(f.box, { transform: k === 1 ? "none" : `scale(${k.toFixed(3)})` }); }
     });
-    if (found.length && !any && now - Math.max(t0, ...found.map((f) => f.seen)) > 2000) return window.__pointHere.stop();
+    if (found.length && !any && now - Math.max(t0, ...found.filter((f) => !f.hidden).map((f) => f.seen)) > 2000) return window.__pointHere.stop();
     raf = requestAnimationFrame(tick);
   };
   const esc = (e) => { if (e.key === "Escape") window.__pointHere.stop(); };
@@ -223,27 +233,40 @@ window.pointHere = (targets, opts = {}) => {
 
 // pointHere.busy("reason"): a slim banner across the top, "An agent is using this tab", and 🤖 before the tab's title,
 // so the person leaves the tab open; again to change the reason. pointHere.idle() takes both away. The banner takes no
-// clicks and moves nothing (fixed, over the page). No beforeunload: that would stop the agent's own navigation too.
+// clicks and moves nothing (fixed, over the page), but for its × at the right end: that hides the banner until
+// pointHere.idle() (the 🤖 in the title stays, so the tab is still marked). No beforeunload: that would stop the agent's own navigation too.
 // A navigation ends it with the page. Twice a second it puts the 🤖 back if the page sets its own title, and the
 // banner back if the page removes it.
 pointHere.busy = (reason = "") => {
-  const ID = "__point_here_busy__", BOT = "🤖 ";
+  const ID = "__point_here_busy__", BOT = "\u{1F916} ";
   const b = window.__pointHereBusy || (window.__pointHereBusy = {});
-  b.text = "🤖 An agent is using this tab: please leave it open" + (reason ? ` (${reason})` : "");
+  b.text = "\u{1F916} An agent is using this tab: please leave it open" + (reason ? ` (${reason})` : "");
   b.keep = b.keep || (() => {
     if (!document.title.startsWith(BOT)) document.title = BOT + document.title;
     let el = document.getElementById(ID);
+    if (b.hidden) return el && el.remove();
     if (!el) {
       el = document.createElement("div"); el.id = ID;
       // all: initial and !important, as for the marks: the page's CSS can't move or hide it
       for (const [k, v] of Object.entries({ all: "initial", display: "block", position: "fixed", top: "0", left: "0", right: "0",
         zIndex: "2147483647", pointerEvents: "none", background: "#ffff00", color: "#000", borderBottom: "2px solid #000",
-        font: "bold 14px/1.4 system-ui, sans-serif", padding: "3px 12px", textAlign: "center", whiteSpace: "nowrap",
+        font: "bold 14px/1.4 system-ui, sans-serif", padding: "3px 32px", textAlign: "center", whiteSpace: "nowrap",
         overflow: "hidden", textOverflow: "ellipsis", boxSizing: "border-box" }))
         el.style.setProperty(k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()), v, "important");
+      el.append(document.createElement("span"));
+      const x = document.createElement("button");
+      for (const [k, v] of Object.entries({ all: "initial", position: "absolute", top: "1px", right: "6px", pointerEvents: "auto",
+        cursor: "pointer", font: "bold 16px/1 system-ui, sans-serif", width: "20px", height: "20px", borderRadius: "10px",
+        background: "#000", color: "#fff", textAlign: "center", padding: "0" }))
+        x.style.setProperty(k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()), v, "important");
+      x.textContent = "\u00d7"; x.title = "Hide this banner"; x.setAttribute("aria-label", "Hide this banner");
+      for (const ev of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"])
+        x.addEventListener(ev, (e) => { e.stopPropagation(); e.preventDefault(); if (ev === "click") { b.hidden = true; el.remove(); } }, true);
+      el.append(x);
       (document.body || document.documentElement).append(el);
     }
-    if (el.textContent !== b.text) el.textContent = b.text;
+    const span = el.firstChild;
+    if (span.textContent !== b.text) span.textContent = b.text;
   });
   b.keep();
   b.timer = b.timer || setInterval(b.keep, 500);
@@ -254,6 +277,6 @@ pointHere.idle = () => {
   if (b) clearInterval(b.timer);
   window.__pointHereBusy = null;
   document.getElementById("__point_here_busy__")?.remove();
-  if (document.title.startsWith("🤖 ")) document.title = document.title.slice(3);
+  if (document.title.startsWith("\u{1F916} ")) document.title = document.title.slice(3);
   return "idle";
 };
