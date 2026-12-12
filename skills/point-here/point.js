@@ -2,8 +2,7 @@
 // pointHere([{sel|text|el, label}], {say}) draws them; pointHere([]) clears. pointHere.busy("reason") / pointHere.idle()
 // tell the person an agent is using the tab (see the end of the file). Self-contained, no dependencies, CSP-safe
 // (only element.style and SVG built with the DOM: no inline <style>, no eval). The overlay takes no clicks, but for
-// the small × on each label and on the banner, which takes that one away (Ben 2026-12-11: "a spot where the user can
-// click to remove them if they get in the way").
+// the small × on each label and on the banner, which takes that one away when it is in the way.
 window.pointHere = (targets, opts = {}) => {
   const ID = "__point_here__", Z = "2147483647";
   const old = window.__pointHere;
@@ -154,7 +153,7 @@ window.pointHere = (targets, opts = {}) => {
   const show = (f, on) => { for (const e of [f.box, f.lab, f.x, f.under, f.line]) set(e, { display: on ? (e === f.under || e === f.line ? "inline" : "block") : "none" }); };
   // the label's spot: of 30 around the box (above or below, centred or flush with either edge; left; right; each at
   // three distances), the one that covers least of the other fields, buttons and links, then of the text; then the
-  // nearest (Ben 2026-12-10: "the pointers will often cover other form fields"). The other marks count as fields.
+  // nearest, so a label doesn't hide another form field. The other marks count as fields.
   const FIELDS = CLICKABLE + ", [contenteditable=true], iframe", TEXT = "h1, h2, h3, h4, h5, h6, p, li, img, legend";
   const spot = (f, L, T, W, H, lw, lh, vw, vh, clampX, clampY) => {
     const own = (e) => e === f.el || e.contains(f.el) || f.el.contains(e) || root.contains(e);

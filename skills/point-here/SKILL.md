@@ -14,9 +14,10 @@ so every rule about what you may not click or type still holds.
 1. Pick the targets by what the person sees: the **visible text** (a button's words, a link, a heading, a field's
    placeholder or label) or a **CSS selector** when you know one. The `ref_N` ids from `find` / `read_page` are not
    visible to page scripts: use `find` to learn the element's text, then point by that text.
-2. Read the newest installed `point.js` (once per conversation): `$(ls -d ~/.claude/plugins/cache/point-here/point-here/*/ | sort -V | tail -1)skills/point-here/point.js`,
-   else the one in this skill's directory (a session started before an update still names the old version's directory,
-   whose marks lack the newer fixes). Run it with `javascript_tool`, the whole
+2. Read the newest installed `point.js` (once per conversation):
+   `$(ls -d "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/plugins/cache/point-here/point-here/*/ | sort -V | tail -1)skills/point-here/point.js`.
+   If that finds nothing, read `point.js` in this skill's own directory. (A session started before an update still
+   names the old version's directory, whose marks lack the newer fixes.) Run it with `javascript_tool`, the whole
    file followed by one call, in a single `javascript_exec`:
 
    ```js
@@ -58,7 +59,7 @@ invoices)", and the tab's title starts with 🤖. Clicks go through the banner a
 with the numbered marks. Call `pointHere.busy("...")` again to change the reason (it stays hidden if they closed it with its ×). A navigation or reload removes it
 with the page: send the file and `busy` again after each one. When you are done with the tab, or before you hand it to
 the person (a sign-in, a confirmation), call `pointHere.idle()`: never leave it on when you are done. A tab claimed
-with agent-decide's `tabs use` is still worth marking: the person sees the banner, not the claim.
+with agent-decide's `tabs use` (if you use it) is still worth marking: the person sees the banner, not the claim.
 
 ## What it does on the page
 

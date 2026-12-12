@@ -187,7 +187,7 @@ check("idle: banner gone, title restored", (await js(`pointHere.idle()`)) === "i
 check("idle: stays off", (await later(700, `document.title`)) === "New title" && !(await js(ban)));
 await js(`pointHere([])`);
 
-// the label covers no other field (Ben 2026-12-10: "the pointers will often cover other form fields"): a tight stack,
+// the label covers no other field: a tight stack,
 // a row of fields side by side, and two marks at once
 await open("form.html");
 const clear = (marks) => `(() => { const R = document.getElementById("__point_here__"), mine = ${JSON.stringify(marks)};
