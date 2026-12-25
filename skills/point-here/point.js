@@ -37,7 +37,7 @@ window.pointHere = (targets, opts = {}) => {
     const r = el.getBoundingClientRect(), w = el.ownerDocument.defaultView, de = el.ownerDocument.documentElement;
     if (!(r.width > 0 && r.height > 0) || r.right + w.scrollX <= 0 || r.bottom + w.scrollY <= 0) return false;
     const stuck = [de, el.ownerDocument.body].some((e) => e && /hidden|clip/.test(w.getComputedStyle(e).overflowX));
-    if (r.left + w.scrollX >= (stuck ? w.scrollX + w.innerWidth : de.scrollWidth)) return false;
+    if (r.left + w.scrollX >= (stuck ? w.scrollX + de.clientWidth : de.scrollWidth)) return false;
     return !el.checkVisibility || el.checkVisibility({ visibilityProperty: true });
   };
   const CLICKABLE = "a, button, label, input, select, textarea, summary, [role=button], [role=link], [role=tab], [role=menuitem], [onclick]";

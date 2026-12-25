@@ -241,15 +241,17 @@ check("modal dialog: the mark is drawn over it", r.drawn === 1 && onTop, r.rep);
 await js(`pointHere([])`);
 
 // a dialog centred by a transform, as many sites do: the fixed layer would be placed by the dialog and clipped by
-// its overflow; the box must still sit round the button and the label show outside the dialog
+// its overflow; the box must still sit round the button
 await js(`(() => { document.querySelector("dialog").close(); const d = document.createElement("dialog");
   d.style.cssText = "position:fixed;inset:auto;left:50%;top:50%;margin:0;transform:translate(-50%,-50%);width:220px;height:90px;overflow:auto";
   d.innerHTML = "<button id=tdlg>Centred</button>"; document.body.append(d); d.showModal(); })()`);
 r = await js(probe([{ sel: "#tdlg", label: "in a transformed dialog" }]));
-const unclipped = await js(`(() => { const l = [...document.querySelectorAll("#__point_here__ div")].find((e) => e.textContent === "in a transformed dialog"),
-  b = l.getBoundingClientRect(), d = document.querySelector("dialog[open]").getBoundingClientRect();
-  return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === l && (b.bottom <= d.top || b.top >= d.bottom || b.right <= d.left || b.left >= d.right); })()`);
-check("transformed dialog: box round the target, label outside it, not clipped",
+// the layer spans the window, not the dialog's box (moved by its transform, clipped by its overflow); its × takes clicks
+const unclipped = await js(`(() => { const r = document.getElementById("__point_here__").getBoundingClientRect(),
+  x = document.querySelector("#__point_here__ [data-point-here=close]"), b = x.getBoundingClientRect();
+  return r.left === 0 && r.top === 0 && r.width >= document.documentElement.clientWidth && r.height >= document.documentElement.clientHeight &&
+    document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === x; })()`);
+check("transformed dialog: box round the target, the layer over the whole window, its × clickable",
   r.drawn === 1 && covers(r.boxes[0], await js(`document.getElementById("tdlg").getBoundingClientRect().toJSON()`)) && unclipped, JSON.stringify(r));
 await js(`pointHere([])`);
 
