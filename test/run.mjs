@@ -221,6 +221,13 @@ r = await js(probe([{ text: "privacy settings" }]));
 check("hidden copies of the text: the visible one is boxed", r.drawn === 1 && covers(r.boxes[0], await js(`document.getElementById("link").getBoundingClientRect().toJSON()`)), JSON.stringify(r));
 await js(`pointHere([])`);
 
+// a menu parked off the right edge of a page that can't scroll sideways: the visible copy is boxed
+await js(`document.documentElement.style.overflowX = "hidden"; document.body.insertAdjacentHTML("afterbegin",
+  '<nav style="position:absolute;left:100%;top:0;width:300px"><a href="#">Privacy settings</a></nav>')`);
+r = await js(probe([{ text: "privacy settings" }]));
+check("off-right copy of the text: the visible one is boxed", r.drawn === 1 && covers(r.boxes[0], await js(`document.getElementById("link").getBoundingClientRect().toJSON()`)), JSON.stringify(r));
+await js(`pointHere([]); document.documentElement.style.overflowX = ""`);
+
 // a target in a modal dialog is in the top layer, above any z-index: the marks must be drawn there too
 await js(`(() => { const d = document.createElement("dialog"); d.innerHTML = "<button id=dlg>In a dialog</button>"; document.body.append(d); d.showModal(); })()`);
 r = await js(probe([{ sel: "#dlg", label: "in the dialog" }]));

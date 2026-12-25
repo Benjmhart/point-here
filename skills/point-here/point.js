@@ -31,10 +31,13 @@ window.pointHere = (targets, opts = {}) => {
     return { x, y };
   };
   // seen: has a size, not hidden by CSS (its own or an ancestor's visibility or display), not parked off the page's
-  // top or left edge where no scrolling reaches it (an off-canvas menu)
+  // top or left edge, nor off its right one past where sideways scrolling reaches (all of a page whose overflow-x is
+  // hidden), where no scrolling reaches it (an off-canvas menu)
   const visible = (el) => {
-    const r = el.getBoundingClientRect(), w = el.ownerDocument.defaultView;
+    const r = el.getBoundingClientRect(), w = el.ownerDocument.defaultView, de = el.ownerDocument.documentElement;
     if (!(r.width > 0 && r.height > 0) || r.right + w.scrollX <= 0 || r.bottom + w.scrollY <= 0) return false;
+    const stuck = [de, el.ownerDocument.body].some((e) => e && /hidden|clip/.test(w.getComputedStyle(e).overflowX));
+    if (r.left + w.scrollX >= (stuck ? w.scrollX + w.innerWidth : de.scrollWidth)) return false;
     return !el.checkVisibility || el.checkVisibility({ visibilityProperty: true });
   };
   const CLICKABLE = "a, button, label, input, select, textarea, summary, [role=button], [role=link], [role=tab], [role=menuitem], [onclick]";
