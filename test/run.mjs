@@ -80,8 +80,12 @@ const tip = await js(`(() => { const R = document.getElementById("__point_here__
 check("hostile page CSS: arrow drawn, ends on the box edge, stroked", tip.edge < 2 && tip.svgTop === 0 && tip.stroke !== "none" && tip.drawn > 20, JSON.stringify(tip));
 let r = await js(probe([{ sel: "#save", label: "first" }, { text: "Verify", label: "then" }, { sel: "#nope" }]));
 check("several, numbered; a miss is reported", r.drawn === 2 && /2: Verify -> button/.test(r.rep) && /3: not found/.test(r.rep), r.rep);
+// the frame is below the fold: the page scrolls to it, and the box follows the frame there
+await js("scrollTo(0, 0)");
 r = await js(probe([{ sel: "#inner", label: "in the frame" }]));
-check("same-origin iframe", r.drawn === 1 && /-> button/.test(r.rep), r.rep);
+const inner = await js(`(() => { const f = document.getElementById("fr"), a = f.getBoundingClientRect(), b = f.contentDocument.getElementById("inner").getBoundingClientRect();
+  return { left: a.left + b.left, top: a.top + b.top, right: a.left + b.right, bottom: a.top + b.bottom }; })()`);
+check("same-origin iframe below the fold: boxed where it is scrolled to", r.drawn === 1 && /-> button/.test(r.rep) && covers(r.boxes[0], inner), JSON.stringify([r.boxes[0], inner]));
 await js("scrollTo(0, 0)");
 r = await js(probe([{ sel: "#far" }]));
 const far = await js(`(() => { const b = document.getElementById("far").getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; })()`);
@@ -163,6 +167,8 @@ await open("fixtures.html");
 await js(`(() => { const b = document.createElement("button"); b.id = "top"; b.textContent = "top";
   b.style.cssText = "position:fixed;top:0;left:0;width:200px;height:30px;z-index:5"; b.onclick = () => { window.clicked = 1 }; document.body.append(b); })()`);
 const title0 = await js(`document.title`);
+await js(`(() => { const b = document.createElement("button"); b.id = "corner"; b.textContent = "x";
+  b.style.cssText = "position:fixed;top:0;right:0;width:40px;height:30px;z-index:5"; b.onclick = () => { window.corner = 1 }; document.body.append(b); })()`);
 const busy = (reason) => js(`${POINT}\npointHere.busy(${JSON.stringify(reason)})`);
 await busy("reading your invoices");
 const ban = `(() => { const e = document.getElementById("__point_here_busy__"); return e && { text: e.textContent, top: e.getBoundingClientRect().top, h: e.getBoundingClientRect().height }; })()`;
@@ -185,6 +191,9 @@ await click("#bx");
 check("busy ×: the banner hides and stays hidden, the 🤖 stays", !(await later(700, ban)) && (await js(`document.title`)) === "🤖 New title");
 check("idle: banner gone, title restored", (await js(`pointHere.idle()`)) === "idle" && !(await js(ban)) && (await js(`document.title`)) === "New title");
 check("idle: stays off", (await later(700, `document.title`)) === "New title" && !(await js(ban)));
+await busy(""); await click("#corner");
+check("busy: a page button in the top-right corner takes the click too", await js(`window.corner === 1`));
+await js(`pointHere.idle()`);
 await js(`pointHere([])`);
 
 // the label covers no other field: a tight stack,
@@ -202,6 +211,22 @@ for (const marks of [["email"], ["exp"], ["first"], ["phone", "cvc"]]) {
   const bad = await js(clear(marks));
   check(`form: the label over ${marks} covers no other field`, bad.length === 0, bad.join("; "));
 }
+await js(`pointHere([])`);
+
+// text matching skips a hidden copy before the real one: visibility:hidden, or parked off the page's left edge
+await open("fixtures.html");
+await js(`document.body.insertAdjacentHTML("afterbegin", '<a href="#" style="visibility:hidden">Privacy settings</a>' +
+  '<nav style="position:fixed;left:-400px;top:0;width:300px"><a href="#">Privacy settings</a></nav>')`);
+r = await js(probe([{ text: "privacy settings" }]));
+check("hidden copies of the text: the visible one is boxed", r.drawn === 1 && covers(r.boxes[0], await js(`document.getElementById("link").getBoundingClientRect().toJSON()`)), JSON.stringify(r));
+await js(`pointHere([])`);
+
+// a target in a modal dialog is in the top layer, above any z-index: the marks must be drawn there too
+await js(`(() => { const d = document.createElement("dialog"); d.innerHTML = "<button id=dlg>In a dialog</button>"; document.body.append(d); d.showModal(); })()`);
+r = await js(probe([{ sel: "#dlg", label: "in the dialog" }]));
+const onTop = await js(`(() => { const x = document.querySelector("#__point_here__ [data-point-here=close]"), b = x.getBoundingClientRect();
+  return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === x; })()`);
+check("modal dialog: the mark is drawn over it", r.drawn === 1 && onTop, r.rep);
 await js(`pointHere([])`);
 
 await open("csp.html");

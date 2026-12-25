@@ -22,7 +22,21 @@ window.pointHere = (targets, opts = {}) => {
     }
     return out;
   };
-  const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  // where a frame's page sits in the tab, measured afresh each time: the outer page scrolls
+  const offOf = (el) => {
+    let x = 0, y = 0;
+    for (let w = el.ownerDocument.defaultView; w.frameElement; w = w.parent) {
+      const f = w.frameElement, r = f.getBoundingClientRect(); x += r.left + f.clientLeft; y += r.top + f.clientTop;
+    }
+    return { x, y };
+  };
+  // seen: has a size, not hidden by CSS (its own or an ancestor's visibility or display), not parked off the page's
+  // top or left edge where no scrolling reaches it (an off-canvas menu)
+  const visible = (el) => {
+    const r = el.getBoundingClientRect(), w = el.ownerDocument.defaultView;
+    if (!(r.width > 0 && r.height > 0) || r.right + w.scrollX <= 0 || r.bottom + w.scrollY <= 0) return false;
+    return !el.checkVisibility || el.checkVisibility({ visibilityProperty: true });
+  };
   const CLICKABLE = "a, button, label, input, select, textarea, summary, [role=button], [role=link], [role=tab], [role=menuitem], [onclick]";
   const byText = (d, text) => {
     const want = text.trim().toLowerCase().replace(/\s+/g, " ");
@@ -43,11 +57,11 @@ window.pointHere = (targets, opts = {}) => {
     return best;
   };
   const find = (t) => {
-    if (t.el) return { el: t.el, off: { x: 0, y: 0 } };
-    for (const { d, off } of docs(document)) {
+    if (t.el) return { el: t.el };
+    for (const { d } of docs(document)) {
       let el = null;
       try { el = t.sel ? d.querySelector(t.sel) : t.text ? byText(d, t.text) : null; } catch (e) { /* bad selector */ }
-      if (el) return { el, off };
+      if (el) return { el };
     }
     return null;
   };
@@ -118,7 +132,14 @@ window.pointHere = (targets, opts = {}) => {
     report.push(`${i + 1}: ${t.sel || t.text || "element"} -> ${f.el.tagName.toLowerCase()}, ${c} (contrast ${p.s.toFixed(1)})`);
   });
   if (opts.say) report.push(`said: ${opts.say}`);
-  (document.body || document.documentElement).append(root);
+  // a target in a modal dialog, an open popover or a fullscreen element is in the browser's top layer, above any
+  // z-index: the marks go inside that element, so they share its layer
+  // ponytail: a transform or filter on that element would offset the fixed layer; compensate if one turns up
+  const layer = (el) => {
+    while (el.ownerDocument !== document) el = el.ownerDocument.defaultView.frameElement;
+    try { return el.closest(":modal, :popover-open"); } catch (e) { return null; }   // older browsers: no such selectors
+  };
+  (found.map((f) => layer(f.el)).find(Boolean) || document.body || document.documentElement).append(root);
 
   const set = (e, st) => { for (const [k, v] of Object.entries(st)) e.style.setProperty(k, v, "important"); };
   // --- placing: every frame, so the boxes follow scrolling, resizing and layout changes ---
@@ -132,7 +153,7 @@ window.pointHere = (targets, opts = {}) => {
     const r = el.getBoundingClientRect();
     if (!(r.width || r.height)) return false;
     if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-    const win = el.ownerDocument.defaultView, L = r.left + f.off.x, T = r.top + f.off.y;
+    const win = el.ownerDocument.defaultView, off = offOf(el), L = r.left + off.x, T = r.top + off.y;
     if (r.bottom <= 0 || r.right <= 0 || r.top >= win.innerHeight || r.left >= win.innerWidth ||
         T + r.height <= 0 || L + r.width <= 0 || T >= innerHeight || L >= innerWidth) return "away";
     // covered: at five points of its visible part, the page shows something that is neither it, inside it, nor
@@ -182,7 +203,7 @@ window.pointHere = (targets, opts = {}) => {
     return best;
   };
   const place = (f) => {
-    const r = f.el.getBoundingClientRect(), L = r.left + f.off.x - 8, T = r.top + f.off.y - 8, W = r.width + 16, H = r.height + 16;
+    const r = f.el.getBoundingClientRect(), off = offOf(f.el), L = r.left + off.x - 8, T = r.top + off.y - 8, W = r.width + 16, H = r.height + 16;
     set(f.box, { left: L + "px", top: T + "px", width: W + "px", height: H + "px" });
     const lw = f.lab.offsetWidth, lh = f.lab.offsetHeight, vw = innerWidth, vh = innerHeight;
     const clampX = (x) => Math.max(8, Math.min(vw - lw - 8, x)), clampY = (y) => Math.max(8, Math.min(vh - lh - 8, y));
@@ -223,8 +244,8 @@ window.pointHere = (targets, opts = {}) => {
     root.remove(); window.__pointHere = null;
   } };
   if (found.length) {
-    const r = found[0].el.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) found[0].el.scrollIntoView({ block: "center", inline: "center" });
+    const r = found[0].el.getBoundingClientRect(), o = offOf(found[0].el);   // in a frame: where it is in the tab
+    if (r.top + o.y < 0 || r.bottom + o.y > innerHeight || r.left + o.x < 0 || r.right + o.x > innerWidth) found[0].el.scrollIntoView({ block: "center", inline: "center" });
   }
   tick();
   return report.join("\n");
@@ -232,7 +253,7 @@ window.pointHere = (targets, opts = {}) => {
 
 // pointHere.busy("reason"): a slim banner across the top, "An agent is using this tab", and 🤖 before the tab's title,
 // so the person leaves the tab open; again to change the reason. pointHere.idle() takes both away. The banner takes no
-// clicks and moves nothing (fixed, over the page), but for its × at the right end: that hides the banner until
+// clicks and moves nothing (fixed, over the page), but for its × before the text: that hides the banner until
 // pointHere.idle() (the 🤖 in the title stays, so the tab is still marked). No beforeunload: that would stop the agent's own navigation too.
 // A navigation ends it with the page. Twice a second it puts the 🤖 back if the page sets its own title, and the
 // banner back if the page removes it.
@@ -252,19 +273,19 @@ pointHere.busy = (reason = "") => {
         font: "bold 14px/1.4 system-ui, sans-serif", padding: "3px 32px", textAlign: "center", whiteSpace: "nowrap",
         overflow: "hidden", textOverflow: "ellipsis", boxSizing: "border-box" }))
         el.style.setProperty(k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()), v, "important");
-      el.append(document.createElement("span"));
+      // the × sits just before the text, not in a corner, where pages keep their own close and account buttons
       const x = document.createElement("button");
-      for (const [k, v] of Object.entries({ all: "initial", position: "absolute", top: "1px", right: "6px", pointerEvents: "auto",
+      for (const [k, v] of Object.entries({ all: "initial", display: "inline-block", verticalAlign: "middle", marginRight: "8px", pointerEvents: "auto",
         cursor: "pointer", font: "bold 16px/1 system-ui, sans-serif", width: "20px", height: "20px", borderRadius: "10px",
         background: "#000", color: "#fff", textAlign: "center", padding: "0" }))
         x.style.setProperty(k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()), v, "important");
       x.textContent = "\u00d7"; x.title = "Hide this banner"; x.setAttribute("aria-label", "Hide this banner");
       for (const ev of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"])
         x.addEventListener(ev, (e) => { e.stopPropagation(); e.preventDefault(); if (ev === "click") { b.hidden = true; el.remove(); } }, true);
-      el.append(x);
+      el.append(x, document.createElement("span"));
       (document.body || document.documentElement).append(el);
     }
-    const span = el.firstChild;
+    const span = el.lastChild;
     if (span.textContent !== b.text) span.textContent = b.text;
   });
   b.keep();
