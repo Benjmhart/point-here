@@ -51,7 +51,11 @@ const probe = (targets) => `${POINT}
 })()`;
 const covers = (b, t) => b.left <= t.left && b.top <= t.top && b.right >= t.right && b.bottom >= t.bottom;
 let fail = 0;
-const check = (name, ok, why = "") => { console.log(`${ok ? "PASS" : "FAIL"} ${name}${ok ? "" : ": " + why}`); if (!ok) fail++; };
+const check = (name, ok, why = "") => {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${ok ? "" : ": " + why}`);
+  if (!ok && process.env.GITHUB_ACTIONS) console.log(`::error::${name}: ${String(why).slice(0, 300)}`);   // annotations need no login to read
+  if (!ok) fail++;
+};
 
 await open("fixtures.html");
 for (const [name, t, id] of [["light, by selector", { sel: "#save", label: "click here" }, "save"],
