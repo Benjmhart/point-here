@@ -133,13 +133,16 @@ window.pointHere = (targets, opts = {}) => {
   });
   if (opts.say) report.push(`said: ${opts.say}`);
   // a target in a modal dialog, an open popover or a fullscreen element is in the browser's top layer, above any
-  // z-index: the marks go inside that element, so they share its layer
-  // ponytail: a transform or filter on that element would offset the fixed layer; compensate if one turns up
+  // z-index: the marks go inside that element (a modal dialog leaves the rest of the page inert, the × too), and are
+  // a popover of their own, shown after it: drawn over it, and placed by the viewport, so the element's transform
+  // (a centring translate, an opening scale) can't move them, nor its overflow clip them
   const layer = (el) => {
     while (el.ownerDocument !== document) el = el.ownerDocument.defaultView.frameElement;
     try { return el.closest(":modal, :popover-open"); } catch (e) { return null; }   // older browsers: no such selectors
   };
-  (found.map((f) => layer(f.el)).find(Boolean) || document.body || document.documentElement).append(root);
+  const host = found.map((f) => layer(f.el)).find(Boolean);
+  (host || document.body || document.documentElement).append(root);
+  if (host && root.showPopover) { root.popover = "manual"; try { root.showPopover(); } catch (e) {} }
 
   const set = (e, st) => { for (const [k, v] of Object.entries(st)) e.style.setProperty(k, v, "important"); };
   // --- placing: every frame, so the boxes follow scrolling, resizing and layout changes ---
