@@ -225,6 +225,20 @@ r = await js(probe([{ text: "privacy settings" }]));
 check("hidden copies of the text: the visible one is boxed", r.drawn === 1 && covers(r.boxes[0], await js(`document.getElementById("link").getBoundingClientRect().toJSON()`)), JSON.stringify(r));
 await js(`pointHere([])`);
 
+// a selector that also matches a hidden copy first (a phone's menu in the page of a desktop): the visible one is boxed
+await js(`document.body.insertAdjacentHTML("afterbegin", '<button class="twice" style="display:none">Go</button>'); document.getElementById("save").classList.add("twice")`);
+r = await js(probe([{ sel: ".twice" }]));
+check("hidden copy of a selector: the visible one is boxed", r.drawn === 1 && covers(r.boxes[0], await js(`document.getElementById("save").getBoundingClientRect().toJSON()`)), JSON.stringify(r));
+
+// backgrounds computed as oklch() or color(), as Tailwind 4's are: white must not be read as black (yellow on white)
+for (const [bg, dark] of [["oklch(1 0 0)", false], ["color(srgb 1 1 1)", false], ["oklch(0.15 0 0)", true]]) {
+  await js(`document.getElementById("save").parentElement.style.background = ${JSON.stringify(bg)}`);
+  r = await js(probe([{ sel: "#save" }]));
+  const hue = (r.rep.match(/#\w{6}/) || [""])[0];
+  check(`background ${bg}: a ${dark ? "bright" : "deep"} colour`, ["#ffff00", "#00ffff", "#39ff14"].includes(hue) === dark, r.rep);
+}
+await js(`pointHere([]); document.getElementById("save").parentElement.style.background = ""`);
+
 // a menu parked off the right edge of a page that can't scroll sideways: the visible copy is boxed
 await js(`document.documentElement.style.overflowX = "hidden"; document.body.insertAdjacentHTML("afterbegin",
   '<nav style="position:absolute;left:100%;top:0;width:300px"><a href="#">Privacy settings</a></nav>')`);

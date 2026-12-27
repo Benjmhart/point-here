@@ -63,14 +63,22 @@ window.pointHere = (targets, opts = {}) => {
     if (t.el) return { el: t.el };
     for (const { d } of docs(document)) {
       let el = null;
-      try { el = t.sel ? d.querySelector(t.sel) : t.text ? byText(d, t.text) : null; } catch (e) { /* bad selector */ }
+      try { el = t.sel ? [...d.querySelectorAll(t.sel)].find(visible) || d.querySelector(t.sel) : t.text ? byText(d, t.text) : null; } catch (e) { /* bad selector */ }
       if (el) return { el };
     }
     return null;
   };
 
   // --- colour: the loud colour that contrasts most with what is behind the target ---
-  const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number);
+  // a computed colour can also be oklch(), lab() or color(): a canvas pixel turns any of them into rgb
+  let cx;
+  const rgb = (s) => {
+    if (/^rgb/.test(s)) return s.match(/[\d.]+/g).map(Number);
+    cx = cx || document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    cx.clearRect(0, 0, 1, 1); cx.fillStyle = s; cx.fillRect(0, 0, 1, 1);
+    const p = [...cx.getImageData(0, 0, 1, 1).data];
+    return [...p.slice(0, 3), p[3] / 255];
+  };
   const lum = ([r, g, b]) => { const f = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
